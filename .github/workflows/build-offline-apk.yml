@@ -4,7 +4,7 @@ on:
   push:
     branches: [offline-android]
     paths:
-      - "I3D-offline.zip"
+      - ".build-payload/part-15.b64"
       - ".github/workflows/build-offline-apk.yml"
   workflow_dispatch:
 
@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: offline-android
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -32,11 +34,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Extract offline project
+      - name: Reassemble uploaded source archive
         run: |
-          test -f I3D-offline.zip
+          test -d .build-payload
+          cat .build-payload/part-*.b64 > /tmp/I3D-offline.zip.b64
+          base64 --decode /tmp/I3D-offline.zip.b64 > /tmp/I3D-offline.zip
+          unzip -t /tmp/I3D-offline.zip
           mkdir -p offline-project
-          unzip -q I3D-offline.zip -d offline-project
+          unzip -q /tmp/I3D-offline.zip -d offline-project
           test -f offline-project/package.json
           test -f offline-project/package-lock.json
           test -f offline-project/capacitor.config.json
@@ -45,7 +50,7 @@ jobs:
       - name: Read app version
         id: version
         working-directory: offline-project
-        run: echo "value=$(node -p \"require('./package.json').version\")" >> "$GITHUB_OUTPUT"
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         working-directory: offline-project
@@ -97,3 +102,13 @@ jobs:
             - Data storage: local device storage
 
             Install `app-debug.apk` on Android. This is a debug-signed build, not a Play Store release.
+
+      - name: Remove temporary source payload from branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .build-payload/part-*.b64
+          git commit -m "chore: remove temporary Android build payload [skip ci]"
+          git push
