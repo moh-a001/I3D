@@ -1,19 +1,21 @@
-# Build the I3D Offline Android APK
+# I3D Offline Android build
 
-The current `main` branch contains the Google Apps Script edition. The offline Capacitor edition is kept isolated on the `offline-android` branch.
+The complete offline Capacitor project is committed in `I3D-offline/` on the `offline-android` branch. The main branch remains the original Google Apps Script edition.
 
-## One required upload
+## Automated build and release
 
-Upload the supplied archive **without extracting it** to the root of this branch with the exact filename:
+Every push to `offline-android` (or a manual run) starts **Build and Release I3D Offline Android**. The workflow:
 
-`I3D-offline.zip`
+1. Installs Node.js 22, Java 21, and Android SDK.
+2. Installs locked npm dependencies.
+3. Runs the complete Node test suite.
+4. Builds the Vite web assets and syncs Capacitor.
+5. Builds `app-debug.apk`.
+6. Uploads the APK as a workflow artifact and publishes it in a GitHub Release named for the app version.
 
-Use GitHub's **Add file → Upload files** while the selected branch is `offline-android`, then commit the upload.
+## Download
 
-## Automatic build
+- Latest public release: https://github.com/moh-a001/I3D/releases
+- Build runs: https://github.com/moh-a001/I3D/actions/workflows/build-offline-apk.yml
 
-That upload triggers `.github/workflows/build-offline-apk.yml`. It installs Node.js 22, Java 21, and Android SDK, extracts the archive, runs `npm ci` and `npm test`, then builds the debug APK.
-
-When the workflow succeeds, open **Actions → Build I3D Offline APK**, open the successful run, and download the **I3D-debug-apk** artifact. Extract it and install `app-debug.apk` on your Android phone.
-
-The build is a debug-signed APK for testing and direct installation, not a Play Store release build. The original `main` branch remains unchanged.
+The downloadable APK is debug-signed for direct installation/testing. It is not a Play Store production-signed release.
