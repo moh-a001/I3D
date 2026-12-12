@@ -1,11 +1,8 @@
-name: Build I3D Offline APK
+name: Build and Release I3D Offline Android
 
 on:
   push:
     branches: [offline-android]
-    paths:
-      - ".build-payload/part-15.b64"
-      - ".github/workflows/build-offline-apk.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,6 +21,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: I3D-offline/package-lock.json
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -34,40 +33,29 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Reassemble uploaded source archive
-        run: |
-          test -d .build-payload
-          cat .build-payload/part-*.b64 > /tmp/I3D-offline.zip.b64
-          base64 --decode /tmp/I3D-offline.zip.b64 > /tmp/I3D-offline.zip
-          unzip -t /tmp/I3D-offline.zip
-          mkdir -p offline-project
-          unzip -q /tmp/I3D-offline.zip -d offline-project
-          test -f offline-project/package.json
-          test -f offline-project/package-lock.json
-          test -f offline-project/capacitor.config.json
-          test -f offline-project/android/gradlew
-
-      - name: Read app version
-        id: version
-        working-directory: offline-project
-        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-
       - name: Install dependencies
-        working-directory: offline-project
+        working-directory: I3D-offline
         run: npm ci
 
       - name: Run test suite
-        working-directory: offline-project
+        working-directory: I3D-offline
         run: npm test
 
       - name: Build web assets and sync Capacitor
-        working-directory: offline-project
+        working-directory: I3D-offline
         run: |
           npm run build
           npx cap sync android
 
+      - name: Read app version
+        id: app
+        working-directory: I3D-offline
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Build debug APK
-        working-directory: offline-project/android
+        working-directory: I3D-offline/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
@@ -76,17 +64,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: I3D-debug-apk
-          path: offline-project/android/app/build/outputs/apk/debug/app-debug.apk
+          path: I3D-offline/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.value }}
-          name: I3D Offline v${{ steps.version.outputs.value }}
+          tag_name: v${{ steps.app.outputs.version }}
+          name: I3D Offline v${{ steps.app.outputs.version }}
           target_commitish: offline-android
-          files: offline-project/android/app/build/outputs/apk/debug/app-debug.apk
+          files: I3D-offline/android/app/build/outputs/apk/debug/app-debug.apk
           draft: false
           prerelease: false
           make_latest: true
@@ -96,19 +84,9 @@ jobs:
 
             Standalone offline Android build of I3D.
 
-            - Version: ${{ steps.version.outputs.value }}
+            - Version: ${{ steps.app.outputs.version }}
             - Package: `com.i3d.manager`
             - Build type: Debug APK (for direct testing/installation)
             - Data storage: local device storage
 
             Install `app-debug.apk` on Android. This is a debug-signed build, not a Play Store release.
-
-      - name: Remove temporary source payload from branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm .build-payload/part-*.b64
-          git commit -m "chore: remove temporary Android build payload [skip ci]"
-          git push
