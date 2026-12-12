@@ -1,5 +1,9 @@
 name: Build and Release I3D Offline Android
 
+concurrency:
+  group: i3d-offline-android-build
+  cancel-in-progress: true
+
 on:
   push:
     branches: [offline-android]
@@ -32,6 +36,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install dependencies
         working-directory: I3D-offline
