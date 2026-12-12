@@ -1,6 +1,6 @@
 # I3D Offline Android build
 
-The complete offline Capacitor project is committed in `I3D-offline/` on the `offline-android` branch. The main branch remains the original Google Apps Script edition.
+Version 0.5.0: the complete offline Capacitor project is committed in `I3D-offline/` on the `offline-android` branch. The main branch remains the original Google Apps Script edition.
 
 ## Automated build and release
 
