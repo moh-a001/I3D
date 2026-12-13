@@ -1,46 +1,67 @@
-# I3D – النسخة المحلية (Offline) + تطبيق Android
+# I3D Offline — Android and local edition
 
-نسخة من I3D تعمل **بالكامل على الجهاز بدون إنترنت وبدون حساب Google**:
-حاسبة التسعير، الزبائن والطلبات، مخزون الفيلامنت والموردون، المصاريف، والتقارير — بنفس الواجهة والمعادلات.
+The Offline edition runs on the device without a Google account or a connection to the Apps Script backend.
 
-- **التخزين:** ذاكرة التطبيق على الهاتف (بدل Google Sheets).
-- **التصدير:** Excel `.xlsx` (يفتح أيضاً في Google Sheets) و PDF لكل الجداول، مع فلترة بالتاريخ، ووصل PDF لكل طلب.
-- **النسخ الاحتياطي:** تصدير/استيراد JSON. يقبل أيضاً النسخ القديمة المصدّرة من الإصدار المرتبط بـ Google Sheets.
+## Features
 
-> الترخيص: PolyForm Noncommercial 1.0.0 (استخدام شخصي/تعليمي فقط) كما في المشروع الأصلي.
+- Print quotation calculator and business records.
+- Customers, orders, filament inventory, suppliers, expenses, and reports.
+- Local storage on the device/browser.
+- Excel `.xlsx` and PDF exports.
+- JSON backup and restore, including supported backups exported from the Apps Script edition.
 
-## بناء ملف APK (الطريقة الأسهل: GitHub Actions)
+## Important data note
 
-1. ارفع محتويات هذا المجلد إلى المستودع (فرع `main`).
-2. افتح تبويب **Actions** ← **Build Android APK** ← انتظر انتهاءه (3–6 دقائق).
-3. نزّل الملف `I3D-debug-apk` من قسم Artifacts، فك الضغط، وثبّت `app-debug.apk` على الهاتف
-   (فعّل «التثبيت من مصادر غير معروفة»).
+The offline database is stored locally. Uninstalling the app or clearing its storage can remove local records. Export and safely store JSON backups regularly. There is no automatic synchronization with the Google Apps Script edition.
 
-## البناء على جهازك
-المتطلبات: Node 22+، JDK 21، Android Studio (أو Android SDK).
+## Requirements
+
+- Node.js 22 or later.
+- JDK 21 for Android builds.
+- Android SDK for Android builds (Android Studio is optional).
+
+## Install, test, and build web assets
 
 ```bash
-npm install
+npm ci
 npm test
 npm run build
-npx cap sync android
-cd android && ./gradlew assembleDebug      # الناتج: android/app/build/outputs/apk/debug/app-debug.apk
-# أو افتح المجلد android في Android Studio:  npx cap open android
 ```
 
-## هيكل المشروع
-| الملف | الدور |
-|---|---|
-| `index.html` | الواجهة (نفس تصميم الأصل + أزرار التصدير/الاستيراد) |
-| `src/local-api.js` | بديل `Code.gs`: كل المنطق والتحقق والحسابات محلياً |
-| `src/report-data.js` | تحويل البيانات إلى جداول تصدير (عربي/إنجليزي) |
-| `src/xlsx-builder.js` | توليد Excel |
-| `src/exporter.js` | توليد PDF + الحفظ والمشاركة على Android |
-| `tests/` | اختبارات (منها مقارنة مباشرة مع `Code.gs` الأصلي) |
-| `scripts/patch_index.py` | السكربت الذي حوّل `Index.html` الأصلي إلى النسخة المحلية |
+Run the development server:
 
-## ملاحظات
-- **النسخ الاحتياطي ضروري:** البيانات داخل التطبيق؛ إلغاء تثبيته أو «مسح بيانات التطبيق» يحذفها. صدّر نسخة JSON دورياً.
-- التصدير على Android يفتح نافذة المشاركة (فتح بـ Excel/Sheets/عارض PDF، حفظ في Drive، إرسال عبر واتساب)، ويحاول أيضاً حفظ نسخة في `Documents/I3D`.
-- الـ APK الناتج «debug» موقّع بمفتاح اختبار ويصلح للتثبيت المباشر. للنشر في المتجر تحتاج توقيع Release بمفتاحك.
-- سلوك الأصل محفوظ كما هو: الطلب لا يخصم المخزون تلقائياً؛ تعديل المخزون عبر «حركة مخزون».
+```bash
+npm run dev
+```
+
+## Build Android APK
+
+```bash
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+Output: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+For published APKs, see the repository's [Android Release workflow](https://github.com/moh-a001/I3D/actions/workflows/android-release.yml) and [release guide](../docs/RELEASING.md).
+
+The public APK is debug-signed for direct testing and installation. A Play Store release requires a protected production signing key and a separate publishing review.
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| `index.html` | Application shell and UI |
+| `src/main.js` | Browser entry point |
+| `src/local-api.js` | Local data layer, validation, and business calculations |
+| `src/report-data.js` | Export/report table preparation |
+| `src/xlsx-builder.js` | Excel workbook generation |
+| `src/exporter.js` | PDF, backup, and file export operations |
+| `android/` | Capacitor Android project |
+| `tests/` | Automated tests |
+| `scripts/patch_index.py` | Source transformation utility |
+
+## License
+
+The project is distributed under PolyForm Noncommercial License 1.0.0. See the repository root [LICENSE](../LICENSE).
