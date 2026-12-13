@@ -1,0 +1,12 @@
+# Keep text files consistent across operating systems.
+* text=auto eol=lf
+
+# Binary assets must remain byte-for-byte unchanged.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.jar binary
+*.apk binary
+*.aab binary
