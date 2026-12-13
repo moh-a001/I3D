@@ -1,17 +1,25 @@
 {
   "name": "i3d-offline",
   "version": "0.5.0",
-  "description": "I3D offline 3D-printing manager (Android APK via Capacitor)",
+  "description": "Offline 3D-printing business manager for web and Android (Capacitor)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "test": "node --test tests/*.test.mjs",
     "sync": "vite build && cap sync android",
-    "apk": "vite build && cap sync android && cd android && ./gradlew assembleDebug"
+    "apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "3d-printing",
+    "business-management",
+    "inventory",
+    "orders",
+    "offline",
+    "capacitor",
+    "android"
+  ],
+  "author": "I3D Project",
+  "license": "SEE LICENSE IN ../LICENSE",
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
@@ -28,5 +36,16 @@
     "vite": "^8.4.2"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/moh-a001/I3D.git"
+  },
+  "homepage": "https://github.com/moh-a001/I3D#readme",
+  "bugs": {
+    "url": "https://github.com/moh-a001/I3D/issues"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
 }
