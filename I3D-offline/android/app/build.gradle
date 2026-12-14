@@ -1,6 +1,6 @@
 apply plugin: 'com.android.application'
 
-def packageMetadata = new groovy.json.JsonSlurper().parse(file("../package.json"))
+def packageMetadata = new groovy.json.JsonSlurper().parse(file("../../package.json"))
 def appVersion = packageMetadata.version
 def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
 if (versionParts.size() != 3) {
