@@ -2,7 +2,7 @@ apply plugin: 'com.android.application'
 
 def packageMetadata = new groovy.json.JsonSlurper().parse(file("../../package.json"))
 def appVersion = packageMetadata.version
-if (!(appVersion ==~ /\\d+\\.\\d+\\.\\d+/)) {
+if (!(appVersion ==~ /\d+\.\d+\.\d+/)) {
     throw new GradleException("Expected a stable semantic version (for example 0.5.1) in I3D-offline/package.json")
 }
 def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
