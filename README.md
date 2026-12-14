@@ -1,86 +1,123 @@
 # I3D — 3D Printing Business Manager
 
-I3D is a lightweight business-management web app for small 3D-printing workflows. It is built for Google Apps Script and Google Sheets, with an Arabic-first interface and English language support.
+[![CI](https://github.com/moh-a001/I3D/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moh-a001/I3D/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/moh-a001/I3D)](https://github.com/moh-a001/I3D/releases)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
 
-> **Source snapshot:** v0.4.0. The supplied archive was named `I3D-v0.4.0`, and the backend version constant and included changelog/test report identify this snapshot as `0.4.0`. The original folder name (`i3d-v031-source`) was inconsistent and has been normalized in this repository.
+I3D is a lightweight business manager for 3D-printing workflows. The repository contains two implementations with separate runtime and data-storage models.
 
-## Features present in this source snapshot
+## Choose an edition
 
-- Print quotation calculator with configurable cost and pricing settings.
-- Customer records and customer-linked orders.
-- Order items, payment tracking, and generated non-sequential order IDs.
-- Filament catalog and stock movements.
-- Supplier records.
-- Expense records.
-- Summary/report data returned to the interface.
-- Arabic and English interface strings, plus light/dark themes.
-- Responsive desktop and mobile navigation.
-- Google Sheets storage, with a separate spreadsheet pointer stored in the current user's Apps Script User Properties.
+| Edition | Location | Source version | Storage |
+|---|---|---:|---|
+| Google Apps Script | `src/` | `0.4.0` | Google Sheets, associated with the Apps Script user |
+| Offline / Android | `I3D-offline/` | `0.5.0` | Local device/browser storage |
 
-Feature availability and behavior should be confirmed against a live deployment before relying on this software for business records.
+### Google Apps Script edition
 
-## Technology
+The Apps Script edition uses Google Apps Script for its backend and Google Sheets for data storage. It includes the print quotation calculator, customers, orders, filament inventory, suppliers, expenses, reports, and Arabic/English interface support.
 
-- Google Apps Script (server-side JavaScript, V8 runtime)
-- Google Sheets (data storage)
-- HTML, CSS, and browser JavaScript (single-page interface)
+Start with the [Apps Script setup guide](docs/GETTING_STARTED.md#google-apps-script-edition). Review execution identity and access settings carefully before using real business data. The intended per-user spreadsheet separation must be verified in the deployed environment; see [Security](SECURITY.md).
+
+### Offline and Android edition
+
+The offline edition runs locally without a Google account. It includes business records, JSON backup/restore, and Excel/PDF exports. Its Android wrapper is built with Capacitor.
+
+**[Download the latest Android APK](https://github.com/moh-a001/I3D/releases/latest/download/app-debug.apk)** · [View all releases](https://github.com/moh-a001/I3D/releases)
+
+The published APK is debug-signed for direct testing and installation; it is not a Play Store production-signed build.
+
+Important: offline data is stored on the device. Export a JSON backup regularly. Uninstalling the app or clearing its storage can permanently remove local records.
+
+See the [Offline edition guide](I3D-offline/README.md) and [Android release process](docs/RELEASING.md).
+
+## Features
+
+- Print cost and selling-price calculations.
+- Customer and order management.
+- Filament catalog, stock tracking, and stock movements.
+- Supplier and expense records.
+- Sales, cost, and business summaries.
+- Arabic and English interface support with RTL/LTR layouts.
+- Light and dark themes.
+- Offline edition: local storage, JSON backup/restore, Excel and PDF exports.
+
+Feature availability depends on the selected edition. The Apps Script edition uses Google Sheets; the offline edition does not synchronize with it automatically.
+
+## Quick start — Offline edition
+
+Requirements: Node.js 22 or later. For Android builds, also install JDK 21 and the Android SDK.
+
+```bash
+cd I3D-offline
+npm ci
+npm test
+npm run build
+```
+
+To build a debug APK locally:
+
+```bash
+cd I3D-offline
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+The generated APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. For published builds, see the [Android release workflow](https://github.com/moh-a001/I3D/actions/workflows/android-release.yml).
+
+## Documentation
+
+- [Getting started](docs/GETTING_STARTED.md) — setup and deployment for both editions.
+- [Architecture](docs/ARCHITECTURE.md) — application boundaries, data stores, and request flows.
+- [Testing](docs/TESTING.md) — local and CI checks.
+- [Release process](docs/RELEASING.md) — versioning, Android APK releases, and release checks.
+- [Security policy](SECURITY.md) — vulnerability reporting and data-handling cautions.
+- [Contributing](CONTRIBUTING.md) — development workflow and pull request expectations.
+- [Support](SUPPORT.md) — how to get help and report problems.
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community expectations.
+- [Arabic README](README.ar.md).
 
 ## Repository layout
 
 ```text
 I3D/
-├── README.md
+├── src/                         # Google Apps Script backend and web interface
+├── I3D-offline/                 # Offline web app and Capacitor Android project
+│   ├── android/                 # Native Android wrapper (Gradle)
+│   ├── src/                     # Local data layer, exports, and app modules
+│   ├── tests/                   # Node.js test suite
+│   └── scripts/                 # Source transformation utilities
+├── docs/                        # Architecture, setup, testing, release guides
+├── .github/                     # CI, release automation, and contribution templates
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md
-├── .gitignore
-├── src/
-│   ├── Code.gs
-│   ├── Index.html
-│   └── appsscript.json
-└── docs/
-    ├── ARCHITECTURE.md
-    └── TEST_REPORT_v0.4.0.md
+└── LICENSE
 ```
 
-## Deploying to Google Apps Script
+## Testing
 
-This repository is a source-code snapshot; it is not a one-click hosted service.
+Run the offline suite and production web build:
 
-1. Create a new Google Apps Script project.
-2. Copy `src/Code.gs` into the script file named `Code`.
-3. Add an HTML file named `Index` and copy `src/Index.html` into it.
-4. In **Project Settings**, ensure the V8 runtime is enabled.
-5. Save and deploy as a **Web app**.
-6. Review the deployment identity and access settings carefully before making the app available to other users.
-7. Test with two separate Google accounts before entering real customer or business data.
+```bash
+cd I3D-offline
+npm ci
+npm test
+npm run build
+```
 
-### Important deployment and privacy note
+The GitHub Actions CI workflow also checks Apps Script JavaScript syntax and validates its manifest. Passing CI does not replace a live Apps Script deployment test or physical-device testing.
 
-The backend uses `PropertiesService.getUserProperties()` to store a spreadsheet ID for the current Apps Script user, and opens that spreadsheet for subsequent requests. The source code is designed around per-user data separation, but this repository does **not** certify that a particular deployment configuration provides the intended isolation.
+## Data and privacy notes
 
-In particular, do not assume that selecting **Anyone** alone makes the application private or correctly multi-user. The effective identity depends on the web-app execution mode and Google's current deployment behavior. Validate the actual deployed behavior with two accounts, including first-run database creation, repeat login, read/write operations, and attempts to access another user's data. Do not deploy with real customer data until this test passes.
+- Apps Script edition: Google account identity, Apps Script execution mode, permissions, and User Properties affect data access. Verify account isolation using separate test accounts before storing real records.
+- Offline edition: business data remains in local app storage. The two editions do not sync automatically.
+- Never commit credentials, OAuth tokens, real spreadsheet IDs, customer data, backups, or signing keys.
+- This project has not undergone a formal security audit or penetration test.
 
-The app does not implement its own password or account system. Google account authentication and Apps Script permissions are part of the deployment environment.
+## License
 
-## Testing status
+I3D is distributed under the **PolyForm Noncommercial License 1.0.0**. It permits use for noncommercial purposes subject to the license terms; commercial use requires separate written permission from the rights holder. This is a source-available, noncommercial-licensed project and is **not** an OSI-approved open-source project.
 
-The included test report records local JavaScript syntax checks and source-level layout checks. It explicitly states that live deployment, browser rendering, and real account/data operations were **not** verified. See [`docs/TEST_REPORT_v0.4.0.md`](docs/TEST_REPORT_v0.4.0.md).
-
-## Contributing
-
-Bug reports, documentation improvements, and pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and do not include private customer data or live spreadsheet IDs in issues.
-
-## Security
-
-Please read [`SECURITY.md`](SECURITY.md) before reporting a vulnerability. Never commit OAuth secrets, credentials, private spreadsheet IDs, user data, or deployment-specific configuration.
-
-## License and permitted use
-
-I3D is licensed under the **PolyForm Noncommercial License 1.0.0**. Read the complete terms in [`LICENSE`](LICENSE) or at the [official license page](https://polyformproject.org/licenses/noncommercial/1.0.0).
-
-In practical terms, the license permits personal noncommercial use, including personal study, experimentation, hobby projects, and educational use by educational institutions. It also permits other noncommercial purposes and certain uses by the noncommercial organizations listed in the license. Commercial use is not permitted without separate written permission from the rights holder. This includes using I3D as part of a commercial business workflow, selling copies, or offering a commercial product or service based on it.
-
-You may share and modify copies for permitted noncommercial purposes, provided you comply with the license and pass on the license terms. The official license text controls if this summary differs from it. This is a source-available, noncommercial-licensed project; it is **not an OSI-approved Open Source license** because it restricts commercial use.
-
-For commercial licensing or other permissions beyond the PolyForm Noncommercial terms, contact the project rights holder through the contact method published on the repository profile. No commercial license is granted by this repository unless separately agreed in writing.
+See [LICENSE](LICENSE). The official license text takes precedence over summaries in this README.

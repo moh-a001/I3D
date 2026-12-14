@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a reproducible problem in I3D.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use synthetic/example data only. Do not include private spreadsheet links, customer records, backups, or credentials.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Google Apps Script
+        - Offline / Android
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "0.5.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Device, operating system, browser, or Android version.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest reproducible sequence.
+      placeholder: "1. Open… 2. Select… 3. Save…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove personal information, account details, IDs, and secrets before sharing.
+    validations:
+      required: false

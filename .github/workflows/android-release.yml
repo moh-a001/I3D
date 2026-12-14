@@ -1,0 +1,103 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "offline-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish offline Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: I3D-offline/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Verify tag and package versions
+        id: version
+        working-directory: I3D-offline
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${RELEASE_TAG#offline-v}"
+          if [ "$TAG_VERSION" != "$PACKAGE_VERSION" ]; then
+            echo "Tag version ($TAG_VERSION) does not match package.json ($PACKAGE_VERSION)." >&2
+            exit 1
+          fi
+          echo "value=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install locked dependencies
+        working-directory: I3D-offline
+        run: npm ci
+
+      - name: Run test suite
+        working-directory: I3D-offline
+        run: npm test
+
+      - name: Build web assets and sync Capacitor
+        working-directory: I3D-offline
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build Android debug APK
+        working-directory: I3D-offline/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: I3D-offline-v${{ steps.version.outputs.value }}-apk
+          path: I3D-offline/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: I3D Offline v${{ steps.version.outputs.value }}
+          files: I3D-offline/android/app/build/outputs/apk/debug/app-debug.apk
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## I3D Offline Android v${{ steps.version.outputs.value }}
+
+            Standalone offline Android build of I3D.
+
+            - Application ID: `com.i3d.manager`
+            - Build type: debug-signed APK for direct testing and installation
+            - Storage: local device/browser storage
+            - Source tag: ${{ github.ref_name }}
+
+            **Note:** This is not a production-signed Google Play release.
