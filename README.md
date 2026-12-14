@@ -58,6 +58,7 @@ npm run build
 To build a debug APK locally:
 
 ```bash
+cd I3D-offline
 npx cap sync android
 cd android
 ./gradlew assembleDebug
@@ -73,6 +74,8 @@ The generated APK is written to `android/app/build/outputs/apk/debug/app-debug.a
 - [Release process](docs/RELEASING.md) — versioning, Android APK releases, and release checks.
 - [Security policy](SECURITY.md) — vulnerability reporting and data-handling cautions.
 - [Contributing](CONTRIBUTING.md) — development workflow and pull request expectations.
+- [Support](SUPPORT.md) — how to get help and report problems.
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community expectations.
 - [Arabic README](README.ar.md).
 
 ## Repository layout
