@@ -2,11 +2,17 @@ apply plugin: 'com.android.application'
 
 def packageMetadata = new groovy.json.JsonSlurper().parse(file("../../package.json"))
 def appVersion = packageMetadata.version
-def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
-if (versionParts.size() != 3) {
+if (!(appVersion ==~ /\\d+\\.\\d+\\.\\d+/)) {
     throw new GradleException("Expected a stable semantic version (for example 0.5.1) in I3D-offline/package.json")
 }
+def versionParts = appVersion.tokenize('.').collect { it.toInteger() }
+if (versionParts.any { it > 999 }) {
+    throw new GradleException("Android version components must each be below 1000: " + appVersion)
+}
 def appVersionCode = versionParts[0] * 1000000 + versionParts[1] * 1000 + versionParts[2]
+if (appVersionCode > 2100000000) {
+    throw new GradleException("Android versionCode exceeds the supported maximum: " + appVersionCode)
+}
 
 android {
     namespace = "com.i3d.manager"
