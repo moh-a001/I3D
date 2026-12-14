@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "chore/**", "feature/**", "fix/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps-script:
+    name: Apps Script syntax and manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Apps Script backend syntax
+        run: node --check < src/Code.gs
+
+      - name: Check Apps Script manifest JSON
+        run: python3 -m json.tool src/appsscript.json > /dev/null
+
+      - name: Check embedded frontend JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("src/Index.html").read_text(encoding="utf-8")
+          match = re.search(r"<script>(.*)</script>", source, flags=re.DOTALL)
+          if not match:
+              raise SystemExit("Could not find the inline application script")
+          Path("/tmp/i3d-index.js").write_text(match.group(1), encoding="utf-8")
+          PY
+          node --check /tmp/i3d-index.js
+
+  offline-web:
+    name: Offline tests and web build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: I3D-offline
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: I3D-offline/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build production web assets
+        run: npm run build
+
+  android-debug:
+    name: Android debug APK build
+    runs-on: ubuntu-latest
+    needs: offline-web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: I3D-offline/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Install locked dependencies
+        working-directory: I3D-offline
+        run: npm ci
+
+      - name: Build web assets and sync Capacitor
+        working-directory: I3D-offline
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: I3D-offline/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
