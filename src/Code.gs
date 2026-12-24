@@ -6,7 +6,7 @@
  * Security note: this script deliberately does not use DriveApp's broad Drive scope.
  * A user can open/delete their own spreadsheet directly in Google Drive.
  */
-const I3D_VERSION = '0.4.0';
+const I3D_VERSION = '0.5.0';
 const DB_PROPERTY = 'I3D_DATABASE_SPREADSHEET_ID';
 const TABLES = {
   Settings: ['key', 'value'],
@@ -20,7 +20,8 @@ const TABLES = {
 };
 const DEFAULT_SETTINGS = {
   currency: 'DZD', language: 'ar', theme: 'dark',
-  profitMargin: 40, electricityRate: 0, printerPowerW: 120,
+  profitMargin: 40, minimumProfitMargin: 15, profitDecayScale: 5000,
+  electricityRate: 0, printerPowerW: 120,
   printerName: 'Anycubic Kobra 2', printerCost: 65000,
   printerLifetimeHours: 3000, maintenancePerHour: 0,
   wastePercent: 8, laborPerHour: 0, packagingCost: 0,
@@ -52,6 +53,7 @@ function api(action, payload) {
       case 'saveSupplier': return saveSupplier_(payload);
       case 'saveOrder': return saveOrder_(payload);
       case 'updateOrder': return updateOrder_(payload);
+      case 'deleteOrder': return deleteOrder_(payload.id);
       case 'addStock': return addStock_(payload);
       case 'saveExpense': return saveExpense_(payload);
       case 'deleteExpense': return deleteRowById_('Expenses', payload.id);
@@ -152,7 +154,8 @@ function readSettings_(ss) {
 function normalizeSettings_(s) {
   const out = Object.assign({}, DEFAULT_SETTINGS, s || {});
   const numericRanges = {
-    profitMargin: [0, 94.99], electricityRate: [0, 1000000], printerPowerW: [0, 10000],
+    profitMargin: [0, 94.99], minimumProfitMargin: [0, 94.99], profitDecayScale: [1, 1000000000],
+    electricityRate: [0, 1000000], printerPowerW: [0, 10000],
     printerCost: [0, 10000000000], printerLifetimeHours: [0.01, 10000000],
     maintenancePerHour: [0, 10000000], wastePercent: [0, 100],
     laborPerHour: [0, 10000000], packagingCost: [0, 10000000]
@@ -163,6 +166,7 @@ function normalizeSettings_(s) {
     if (!isFinite(n) || n < range[0] || n > range[1]) out[key] = DEFAULT_SETTINGS[key];
     else out[key] = n;
   });
+  if (out.minimumProfitMargin > out.profitMargin) out.minimumProfitMargin = Math.min(DEFAULT_SETTINGS.minimumProfitMargin, out.profitMargin);
   if (['ar', 'en'].indexOf(out.language) === -1) out.language = DEFAULT_SETTINGS.language;
   if (['dark', 'light', 'system'].indexOf(out.theme) === -1) out.theme = DEFAULT_SETTINGS.theme;
   if (['DZD', 'USD', 'EUR'].indexOf(out.currency) === -1) out.currency = DEFAULT_SETTINGS.currency;
@@ -228,7 +232,8 @@ function saveSettings_(input) {
   const allowed = Object.keys(DEFAULT_SETTINGS);
   allowed.forEach(k => { if (input[k] !== undefined) current[k] = input[k]; });
   const numericRanges = {
-    profitMargin: [0, 94.99], electricityRate: [0, 1000000], printerPowerW: [0, 10000],
+    profitMargin: [0, 94.99], minimumProfitMargin: [0, 94.99], profitDecayScale: [1, 1000000000],
+    electricityRate: [0, 1000000], printerPowerW: [0, 10000],
     printerCost: [0, 10000000000], printerLifetimeHours: [0.01, 10000000],
     maintenancePerHour: [0, 10000000], wastePercent: [0, 100],
     laborPerHour: [0, 10000000], packagingCost: [0, 10000000]
@@ -239,6 +244,7 @@ function saveSettings_(input) {
     if (!isFinite(n) || n < min || n > max) throw new Error('قيمة غير صالحة في الإعداد: ' + k);
     current[k] = n;
   });
+  if (current.minimumProfitMargin > current.profitMargin) throw new Error('هامش الربح الأدنى يجب ألا يتجاوز الهامش الأعلى.');
   if (['ar', 'en'].indexOf(current.language) === -1) throw new Error('لغة غير مدعومة.');
   if (['dark', 'light', 'system'].indexOf(current.theme) === -1) throw new Error('مظهر غير مدعوم.');
   if (['DZD', 'USD', 'EUR'].indexOf(current.currency) === -1) throw new Error('عملة غير مدعومة.');
@@ -310,6 +316,14 @@ function saveSupplier_(p) {
   return { ok: true, supplier: obj };
 }
 
+function profitMarginForCost_(cost, settings) {
+  const maximum = Number(settings.profitMargin);
+  const minimum = Number(settings.minimumProfitMargin);
+  const scale = Math.max(1, Number(settings.profitDecayScale));
+  const margin = minimum + (maximum - minimum) * Math.exp(-Math.max(0, Number(cost) || 0) / scale);
+  return Math.max(minimum, Math.min(maximum, margin));
+}
+
 function calculateQuote_(p) {
   const ss = getDatabase_();
   const settings = readSettings_(ss);
@@ -332,7 +346,8 @@ function calculateQuote_(p) {
   const base = material + electricity + depreciation + maintenance + labor + packaging;
   const waste = base * Number(settings.wastePercent) / 100;
   const totalCost = base + waste;
-  const margin = Number(settings.profitMargin) / 100;
+  const marginPercent = profitMarginForCost_(totalCost, settings);
+  const margin = marginPercent / 100;
   const suggestedPrice = totalCost / (1 - margin);
   return {
     ok: true, filamentId: filament.id, filamentName: filament.name,
@@ -342,7 +357,7 @@ function calculateQuote_(p) {
       maintenance: round2_(maintenance), labor: round2_(labor), packaging: round2_(packaging), waste: round2_(waste)
     },
     totalCost: round2_(totalCost), suggestedPrice: round2_(suggestedPrice),
-    profit: round2_(suggestedPrice - totalCost), marginPercent: Number(settings.profitMargin)
+    profit: round2_(suggestedPrice - totalCost), marginPercent: round2_(marginPercent)
   };
 }
 
@@ -441,6 +456,27 @@ function updateOrder_(p) {
   }
   updateObject_(ss, 'Orders', order.id, order);
   return { ok: true, order: order };
+}
+
+/** Permanently deletes one order and only its associated line items from this user's database. */
+function deleteOrder_(id) {
+  const orderId = required_(id, 'Order ID', 100);
+  const ss = getDatabase_();
+  const ordersSheet = ss.getSheetByName('Orders');
+  if (ordersSheet.getLastRow() < 2) throw new Error('Order not found.');
+  const orderIds = ordersSheet.getRange(2, 1, ordersSheet.getLastRow() - 1, 1).getValues().flat();
+  const orderIndex = orderIds.findIndex(value => String(value) === orderId);
+  if (orderIndex < 0) throw new Error('Order not found.');
+  const itemsSheet = ss.getSheetByName('OrderItems');
+  let deletedItems = 0;
+  if (itemsSheet && itemsSheet.getLastRow() >= 2) {
+    const itemOrderIds = itemsSheet.getRange(2, 2, itemsSheet.getLastRow() - 1, 1).getValues().flat();
+    for (let i = itemOrderIds.length - 1; i >= 0; i--) {
+      if (String(itemOrderIds[i]) === orderId) { itemsSheet.deleteRow(i + 2); deletedItems++; }
+    }
+  }
+  ordersSheet.deleteRow(orderIndex + 2);
+  return { ok: true, deleted: true, itemsDeleted: deletedItems };
 }
 
 function addStock_(p) {
