@@ -2,11 +2,13 @@
 
 I3D is a lightweight business-management web app for small 3D-printing workflows. It is built for Google Apps Script and Google Sheets, with an Arabic-first interface and English language support.
 
-> **Source snapshot:** v0.4.0. The supplied archive was named `I3D-v0.4.0`, and the backend version constant and included changelog/test report identify this snapshot as `0.4.0`. The original folder name (`i3d-v031-source`) was inconsistent and has been normalized in this repository.
+> **Source snapshot:** v0.5.0. The supplied archive was named `I3D-v0.4.0`, and the backend version constant and included changelog/test report identify this snapshot as `0.4.0`. The original folder name (`i3d-v031-source`) was inconsistent and has been normalized in this repository.
 
 ## Features present in this source snapshot
 
-- Print quotation calculator with configurable cost and pricing settings.
+- Print quotation calculator with configurable costs and an exponential, cost-sensitive profit-margin curve.
+- Order deletion with associated line-item cleanup.
+- Reports that recognize sales and production profit only for delivered orders, while showing recorded payments and outstanding receivables separately.
 - Customer records and customer-linked orders.
 - Order items, payment tracking, and generated non-sequential order IDs.
 - Filament catalog and stock movements.
@@ -18,6 +20,18 @@ I3D is a lightweight business-management web app for small 3D-printing workflows
 - Google Sheets storage, with a separate spreadsheet pointer stored in the current user's Apps Script User Properties.
 
 Feature availability and behavior should be confirmed against a live deployment before relying on this software for business records.
+
+## Pricing model
+
+The suggested selling price uses an exponential decay curve for the target gross margin:
+
+`margin(cost) = minimumMargin + (maximumMargin - minimumMargin) * exp(-cost / decayScale)`
+
+`price = cost / (1 - margin(cost))`
+
+The maximum margin, minimum margin, and decay scale are configurable in calculator settings. The decay scale is expressed in the selected currency units. Existing saved orders retain their recorded prices and costs; changing calculator settings affects new quotations and orders only.
+
+Reports count delivered orders as sales. Cancelled and undelivered orders are excluded from sales and production profit. Recorded payments and receivables are displayed separately for all non-cancelled orders. The application does not currently store individual payment timestamps, so payment totals are grouped by the order date in the selected reporting period.
 
 ## Technology
 
@@ -65,7 +79,7 @@ The app does not implement its own password or account system. Google account au
 
 ## Testing status
 
-The included test report records local JavaScript syntax checks and source-level layout checks. It explicitly states that live deployment, browser rendering, and real account/data operations were **not** verified. See [`docs/TEST_REPORT_v0.4.0.md`](docs/TEST_REPORT_v0.4.0.md).
+The included test report records local JavaScript syntax checks and source-level layout checks. It explicitly states that live deployment, browser rendering, and real account/data operations were **not** verified. See [`docs/TEST_REPORT_v0.5.0.md`](docs/TEST_REPORT_v0.5.0.md).
 
 ## Contributing
 
