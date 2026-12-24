@@ -156,5 +156,6 @@ test('قيمة حسابية مرجعية للتسعير (حساب يدوي مس�
   const base = 100 + 0.12 * 2 * 10 + (65000 / 3000) * 2;
   const total = base * 1.08;
   assert.equal(q.totalCost, Math.round(total * 100) / 100);
-  assert.equal(q.suggestedPrice, Math.round(total / 0.6 * 100) / 100);
+  const margin = 15 + 25 * Math.exp(-total / 5000);
+  assert.equal(q.suggestedPrice, Math.round(total / (1 - margin / 100) * 100) / 100);
 });
