@@ -1,20 +1,25 @@
-# I3D v0.4.0
+# I3D v0.5.0 (2026-12-24)
 
-## Layout and navigation
-- Reworked the desktop shell into a persistent left sidebar and a two-level horizontal header.
-- Kept the I3D brand at the upper-left corner of the sidebar.
-- Moved account information, live local time/date, storage status, refresh, language, and theme controls into the upper header.
-- Added a second header row for the active page title and page context.
-- Kept primary navigation in the left sidebar and pinned Account Settings to its bottom section.
-- Preserved a compact bottom navigation layout on small screens.
-- Added a live clock that follows the selected interface language.
-- Updated the application version to 0.4.0.
+## Pricing engine
+- Replaced the fixed profit margin with a configurable exponential-decay margin curve.
+- Added maximum margin, minimum margin, and decay-scale settings.
+- Kept previously saved order prices and costs unchanged; new calculations use the new model.
 
-## Data and backend
-- No database schema or Google Sheets data structure changes.
-- Existing calculator, customers, orders, inventory, reports, and account settings logic retained.
+## Orders
+- Added permanent order deletion with confirmation in the interface.
+- Deletion removes the selected order and its associated order-item rows from the current user's spreadsheet only.
 
+## Reports and analytics
+- Sales and production profit now include delivered orders only; cancelled and undelivered orders are not counted as completed sales.
+- Added separate recorded-payment and receivable totals for non-cancelled orders.
+- Added delivered/pending order counts and clarified the net-profit calculation.
+- Improved reporting date validation.
 
-## Repository packaging update (2026-12-03)
-- Added the official PolyForm Noncommercial License 1.0.0 text.
-- Updated the README to explain permitted noncommercial use and the requirement for separate permission for commercial use.
+## Brand and interface
+- Replaced the loading-screen mark with a clear I3D STUDIO wordmark.
+- Updated the sidebar brand lockup and application version.
+- Added Arabic and English labels for the new pricing and reporting controls.
+
+## Data compatibility
+- No Google Sheets table columns were added or removed.
+- Existing user databases and saved order records remain compatible.
