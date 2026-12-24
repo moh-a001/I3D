@@ -8,7 +8,7 @@
  * واجهة الاستخدام لم تتغير: api(action, payload) تعيد Promise بنفس شكل الردود السابقة.
  */
 
-export const I3D_VERSION = '0.5.0';
+export const I3D_VERSION = '0.6.0';
 export const DB_KEY = 'I3D_DB_v1';
 
 export const TABLES = {
@@ -36,14 +36,16 @@ const DATE_COLS = { Orders: 'date', StockMovements: 'date', Expenses: 'date' };
 
 export const DEFAULT_SETTINGS = {
   currency: 'DZD', language: 'ar', theme: 'dark',
-  profitMargin: 40, electricityRate: 0, printerPowerW: 120,
+  profitMargin: 40, minimumProfitMargin: 15, profitDecayScale: 5000,
+  electricityRate: 0, printerPowerW: 120,
   printerName: 'Anycubic Kobra 2', printerCost: 65000,
   printerLifetimeHours: 3000, maintenancePerHour: 0,
   wastePercent: 8, laborPerHour: 0, packagingCost: 0,
   defaultFilamentId: ''
 };
 const NUMERIC_RANGES = {
-  profitMargin: [0, 94.99], electricityRate: [0, 1000000], printerPowerW: [0, 10000],
+  profitMargin: [0, 94.99], minimumProfitMargin: [0, 94.99], profitDecayScale: [1, 1000000000],
+  electricityRate: [0, 1000000], printerPowerW: [0, 10000],
   printerCost: [0, 10000000000], printerLifetimeHours: [0.01, 10000000],
   maintenancePerHour: [0, 10000000], wastePercent: [0, 100],
   laborPerHour: [0, 10000000], packagingCost: [0, 10000000]
@@ -68,6 +70,13 @@ function defaultUuid() {
 }
 
 function round2_(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+function profitMarginForCost_(cost, settings) {
+  const maximum = Number(settings.profitMargin);
+  const minimum = Number(settings.minimumProfitMargin);
+  const scale = Math.max(1, Number(settings.profitDecayScale));
+  const margin = minimum + (maximum - minimum) * Math.exp(-Math.max(0, Number(cost) || 0) / scale);
+  return Math.max(minimum, Math.min(maximum, margin));
+}
 function today_() {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
@@ -130,6 +139,7 @@ function normalizeSettings_(s) {
     const [min, max] = NUMERIC_RANGES[key];
     if (!isFinite(n) || n < min || n > max) out[key] = DEFAULT_SETTINGS[key]; else out[key] = n;
   });
+  if (out.minimumProfitMargin > out.profitMargin) out.minimumProfitMargin = Math.min(DEFAULT_SETTINGS.minimumProfitMargin, out.profitMargin);
   if (['ar', 'en'].indexOf(out.language) === -1) out.language = DEFAULT_SETTINGS.language;
   if (['dark', 'light', 'system'].indexOf(out.theme) === -1) out.theme = DEFAULT_SETTINGS.theme;
   if (['DZD', 'USD', 'EUR'].indexOf(out.currency) === -1) out.currency = DEFAULT_SETTINGS.currency;
@@ -214,6 +224,7 @@ export function createApi(options = {}) {
       if (!isFinite(n) || n < min || n > max) throw new Error('قيمة غير صالحة في الإعداد: ' + k);
       current[k] = n;
     });
+    if (current.minimumProfitMargin > current.profitMargin) throw new Error('هامش الربح الأدنى لا يمكن أن يتجاوز الهامش الأقصى.');
     if (['ar', 'en'].indexOf(current.language) === -1) throw new Error('لغة غير مدعومة.');
     if (['dark', 'light', 'system'].indexOf(current.theme) === -1) throw new Error('مظهر غير مدعوم.');
     if (['DZD', 'USD', 'EUR'].indexOf(current.currency) === -1) throw new Error('عملة غير مدعومة.');
@@ -321,8 +332,8 @@ export function createApi(options = {}) {
     const base = material + electricity + depreciation + maintenance + labor + packaging;
     const waste = base * Number(settings.wastePercent) / 100;
     const totalCost = base + waste;
-    const margin = Number(settings.profitMargin) / 100;
-    const suggestedPrice = totalCost / (1 - margin);
+    const marginPercent = profitMarginForCost_(totalCost, settings);
+    const suggestedPrice = totalCost / (1 - marginPercent / 100);
     return {
       ok: true, filamentId: filament.id, filamentName: filament.name,
       weightG: weight, timeHours,
@@ -331,7 +342,7 @@ export function createApi(options = {}) {
         maintenance: round2_(maintenance), labor: round2_(labor), packaging: round2_(packaging), waste: round2_(waste)
       },
       totalCost: round2_(totalCost), suggestedPrice: round2_(suggestedPrice),
-      profit: round2_(suggestedPrice - totalCost), marginPercent: Number(settings.profitMargin)
+      profit: round2_(suggestedPrice - totalCost), marginPercent
     };
   }
 
@@ -530,6 +541,7 @@ export function createApi(options = {}) {
     saveSupplier: saveSupplier_,
     saveOrder: saveOrder_,
     updateOrder: updateOrder_,
+    deleteOrder: (db, p) => deleteOrder_(db, p.id),
     addStock: addStock_,
     saveExpense: saveExpense_,
     deleteExpense: (db, p) => deleteRowById_(db, 'Expenses', p.id),
@@ -563,3 +575,13 @@ export function createApi(options = {}) {
 
   return { api, version: I3D_VERSION };
 }
+
+  function deleteOrder_(db, id) {
+    const orderId = required_(id, 'Order ID', 100);
+    const index = db.orders.findIndex(order => String(order.id) === orderId);
+    if (index < 0) throw new Error('Order not found.');
+    db.orders.splice(index, 1);
+    const before = db.orderItems.length;
+    db.orderItems = db.orderItems.filter(item => String(item.orderId) !== orderId);
+    return { ok: true, deleted: true, itemsDeleted: before - db.orderItems.length };
+  }
