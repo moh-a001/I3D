@@ -342,7 +342,7 @@ export function createApi(options = {}) {
         maintenance: round2_(maintenance), labor: round2_(labor), packaging: round2_(packaging), waste: round2_(waste)
       },
       totalCost: round2_(totalCost), suggestedPrice: round2_(suggestedPrice),
-      profit: round2_(suggestedPrice - totalCost), marginPercent
+      profit: round2_(suggestedPrice - totalCost), marginPercent: round2_(marginPercent)
     };
   }
 
